@@ -1,14 +1,14 @@
 // ── FIREBASE BACKEND ─────────────────────────────────────────────────────────
-// Your Firebase web-app config (safe to ship in client code — protected by rules).
-// To change projects, edit ONLY this block. See FIREBASE_SETUP.md.
-const firebaseConfig = {
-  apiKey: "AIzaSyBW4VPnMaitE_vzszTv06Lv-EbqwVG6oMg",
-  authDomain: "goodturn-8f4b5.firebaseapp.com",
-  projectId: "goodturn-8f4b5",
-  storageBucket: "goodturn-8f4b5.firebasestorage.app",
-  messagingSenderId: "966222383149",
-  appId: "1:966222383149:web:4f5d152978d116efe010a4",
-  measurementId: "G-G2P12E21YJ"
+// Firebase config is loaded from firebase-config.js (gitignored, your real keys).
+// If that file is missing, these placeholders are used — copy
+// firebase-config.example.js to firebase-config.js and fill in your project.
+const firebaseConfig = window.firebaseConfig || {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT_ID.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
 };
 if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth();
@@ -93,28 +93,105 @@ const DEMO={
   poster:{email:'neighbor.demo@goodturn.app',pw:'demo1234'},
   admin:{email:'admin.demo@goodturn.app',pw:'demo1234'},
 };
+const SEED_VERSION=3; // bump to force the rich demo data to (re)seed
 async function ensureDemoData(){
-  // Stable-id profiles, matched to their auth account by email.
+  // Loggable demo accounts (have real auth) + a cast of extra profiles (no login)
+  // that populate the boards, ratings, and leaderboard. Profiles are upserted each
+  // time; the heavier content is seeded once per SEED_VERSION.
   const profiles=[
     {id:'demo-admin',role:'admin',name:'Demo Admin',email:DEMO.admin.email,verified:true,photo:'DA',rating:5,ratingCount:0,suspended:false,guardianId:null,bio:'GoodTurn community admin (demo).'},
-    {id:'demo-poster',role:'poster',name:'Jamie Neighbor',email:DEMO.poster.email,verified:true,photo:'JN',rating:4.8,ratingCount:0,suspended:false,guardianId:null,bio:'Friendly neighbor who posts small jobs (demo).'},
-    {id:'demo-guardian',role:'guardian',name:'Sam Parent',email:DEMO.guardian.email,verified:true,photo:'SP',rating:5,ratingCount:0,suspended:false,guardianId:null,teenIds:['demo-teen'],maxDistance:5,allowedTypes:['yard','tech','tutoring','pet','grocery']},
-    {id:'demo-teen',role:'teen',name:'Alex Helper',email:DEMO.teen.email,verified:true,photo:'AH',rating:4.9,ratingCount:0,suspended:false,age:15,minor:true,guardianId:'demo-guardian',guardianConfirmed:true,bio:'Hardworking volunteer saving for college (demo).'},
+    {id:'demo-poster',role:'poster',name:'Jamie Neighbor',email:DEMO.poster.email,verified:true,photo:'JN',rating:4.8,ratingCount:24,suspended:false,guardianId:null,bio:'Friendly neighbor who posts small jobs around the block (demo).'},
+    {id:'demo-guardian',role:'guardian',name:'Sam Parent',email:DEMO.guardian.email,verified:true,photo:'SP',rating:5,ratingCount:0,suspended:false,guardianId:null,teenIds:['demo-teen','nv-jordan','nv-sophie'],maxDistance:5,allowedTypes:['yard','tech','tutoring','pet','grocery']},
+    {id:'demo-teen',role:'teen',name:'Alex Helper',email:DEMO.teen.email,verified:true,photo:'AH',rating:4.9,ratingCount:11,suspended:false,age:15,minor:true,guardianId:'demo-guardian',guardianConfirmed:true,bio:'Hardworking volunteer saving for college (demo).'},
+    {id:'np-margaret',role:'poster',name:'Margaret Chen',email:'margaret@demo.local',verified:true,photo:'MC',rating:4.9,ratingCount:18,suspended:false,guardianId:null,bio:'Retired teacher who loves having helpful young people around.'},
+    {id:'np-robert',role:'poster',name:'Robert Williams',email:'robert@demo.local',verified:true,photo:'RW',rating:4.7,ratingCount:13,suspended:false,guardianId:null,bio:'Software engineer with a bad back — needs occasional yard help.'},
+    {id:'np-priya',role:'poster',name:'Priya Patel',email:'priya@demo.local',verified:true,photo:'PP',rating:4.8,ratingCount:9,suspended:false,guardianId:null,bio:'Busy parent of three — there is always something to do!'},
+    {id:'np-linda',role:'poster',name:'Linda Gomez',email:'linda@demo.local',verified:true,photo:'LG',rating:4.6,ratingCount:6,suspended:false,guardianId:null,bio:'New to the neighborhood and happy to meet helpers.'},
+    {id:'nv-maya',role:'teen',name:'Maya Thompson',email:'maya@demo.local',verified:true,photo:'MT',rating:5.0,ratingCount:14,suspended:false,age:19,minor:false,guardianId:null,bio:'College student — reliable and friendly.'},
+    {id:'nv-diego',role:'teen',name:'Diego Ramirez',email:'diego@demo.local',verified:true,photo:'DR',rating:4.8,ratingCount:9,suspended:false,age:22,minor:false,guardianId:null,bio:'Handy with tools and tech.'},
+    {id:'nv-jordan',role:'teen',name:'Jordan Kim',email:'jordan@demo.local',verified:true,photo:'JK',rating:4.7,ratingCount:6,suspended:false,age:16,minor:true,guardianId:'demo-guardian',guardianConfirmed:true,bio:'Good with pets and tutoring.'},
+    {id:'nv-sophie',role:'teen',name:'Sophie Bennett',email:'sophie@demo.local',verified:true,photo:'SB',rating:4.9,ratingCount:5,suspended:false,age:17,minor:true,guardianId:'demo-guardian',guardianConfirmed:true,bio:'Loves gardening and dog walking.'},
+    {id:'nv-liam',role:'teen',name:"Liam O'Connor",email:'liam@demo.local',verified:true,photo:'LO',rating:4.5,ratingCount:3,suspended:false,age:20,minor:false,guardianId:null,bio:'Available most weekends.'},
   ];
   for(const p of profiles)await fdb.collection('users').doc(p.id).set(p,{merge:true});
-  const jobsSnap=await fdb.collection('jobs').limit(1).get();
-  if(jobsSnap.empty){
-    const d1=new Date();d1.setDate(d1.getDate()+1);
-    const d3=new Date();d3.setDate(d3.getDate()+3);
-    const ds=d=>d.toISOString().split('T')[0];
-    const jobs=[
-      {id:'demo-job-1',posterId:'demo-poster',title:'Mow front lawn & edge walkway',type:'yard',desc:"Front lawn needs mowing (about 20×30 ft) and the walkway needs edging. Mower and edger are in the garage. Lemonade provided!",address:'12 Demo Lane',date:ds(d1),time:'10:00 AM – 12:00 PM',price:30,status:'open',assignedTeen:null,created:now()},
-      {id:'demo-job-2',posterId:'demo-poster',title:'Help set up a new iPad',type:'tech',desc:"Need help getting a new iPad onto WiFi, signing into email, and a quick tour of the basics. Patient helper appreciated!",address:'12 Demo Lane',date:ds(d1),time:'2:00 PM – 4:00 PM',price:25,status:'open',assignedTeen:null,created:now()},
-      {id:'demo-job-3',posterId:'demo-poster',title:'Rake leaves & bag them',type:'yard',desc:'Backyard needs raking and bagging — about 8 lawn bags. Tools provided. Roughly 90 minutes of work.',address:'12 Demo Lane',date:ds(d3),time:'9:00 AM – 11:00 AM',price:25,status:'open',assignedTeen:null,created:now()},
+
+  const seedDoc=await fdb.collection('meta').doc('demo').get();
+  if(!seedDoc.exists||seedDoc.data().version!==SEED_VERSION){
+    const ds=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().split('T')[0];};
+    const POOL={
+      yard:['Mow the front lawn','Rake & bag leaves','Weed the flower beds','Trim the hedges','Spread fresh mulch'],
+      tech:['Set up a new iPad','Fix the home WiFi','Organize photos & email','Smart TV setup','Phone & apps walkthrough'],
+      tutoring:['Algebra II help','Reading practice','Essay review','SAT math prep','Science homework help'],
+      pet:['Walk the dog (1 hr)','Feed & walk two dogs','Cat-sitting visit','Dog walk + park trip','Pet feeding while away'],
+      grocery:['Weekly grocery run','Pharmacy pickup','Farmers market trip','Big-box store run','Quick corner-store errand'],
+    };
+    const desc={
+      yard:'Mowing, raking, and a bit of weeding. Tools provided — about 1–2 hours of work.',
+      tech:'Help getting a new device set up: WiFi, email, and a quick walkthrough of the basics.',
+      tutoring:'Friendly homework help and review. Patience appreciated; materials provided.',
+      pet:'Walk and feed a friendly dog. Leash, treats, and bags provided.',
+      grocery:'A short grocery run from a list. Cash provided, plus a tip for your time.',
+    };
+    const addrs={'demo-poster':'12 Demo Lane','np-margaret':'47 Elm Street','np-robert':'12 Oak Avenue','np-priya':'88 Birch Court','np-linda':'5 Cedar Way'};
+    const times=['8:00 AM – 10:00 AM','9:00 AM – 11:00 AM','10:00 AM – 12:00 PM','1:00 PM – 3:00 PM','2:00 PM – 4:00 PM'];
+    const jobs=[];let n=0;const cnt={yard:0,tech:0,tutoring:0,pet:0,grocery:0};
+    const add=(poster,type,price,status,vol,dayOffset)=>{
+      n++;jobs.push({id:'dj-'+n,posterId:poster,assignedTeen:vol||null,type,
+        title:POOL[type][cnt[type]++%POOL[type].length],desc:desc[type],
+        address:addrs[poster],date:ds(dayOffset),time:times[n%times.length],price,status,created:now()});
+    };
+    // COMPLETED jobs → these drive the leaderboard (assignedTeen = who did it)
+    const completed=[
+      ['demo-poster','nv-maya','yard',35],['np-margaret','nv-maya','tech',25],['np-robert','nv-maya','pet',20],['np-priya','nv-maya','tutoring',40],['np-linda','nv-maya','grocery',15],['np-margaret','nv-maya','yard',30],
+      ['demo-poster','demo-teen','yard',30],['np-margaret','demo-teen','tutoring',35],['np-robert','demo-teen','pet',20],['np-priya','demo-teen','tech',25],['np-linda','demo-teen','grocery',18],
+      ['np-margaret','nv-diego','tech',30],['np-robert','nv-diego','yard',25],['np-priya','nv-diego','grocery',15],['demo-poster','nv-diego','tech',28],
+      ['demo-poster','nv-jordan','pet',20],['np-linda','nv-jordan','tutoring',30],['np-robert','nv-jordan','pet',22],
+      ['np-margaret','nv-sophie','yard',25],['np-priya','nv-sophie','pet',20],
+      ['np-linda','nv-liam','grocery',16],
     ];
+    completed.forEach(([p,v,t,price],i)=>add(p,t,price,'done',v,-(i+2)));
+    // OPEN jobs → fill the job board (every category, every poster)
+    const open=[
+      ['demo-poster','yard',30,1],['demo-poster','tech',25,2],['demo-poster','grocery',18,3],['demo-poster','tutoring',32,3],
+      ['np-margaret','tutoring',35,2],['np-margaret','pet',20,1],['np-margaret','tech',28,4],['np-margaret','grocery',16,2],
+      ['np-robert','grocery',15,3],['np-robert','yard',25,3],['np-robert','tutoring',38,5],['np-robert','tech',24,4],
+      ['np-priya','tech',30,2],['np-priya','pet',20,4],['np-priya','yard',26,1],['np-priya','grocery',17,3],
+      ['np-linda','grocery',18,1],['np-linda','tutoring',40,5],['np-linda','pet',22,2],['np-linda','yard',28,4],
+    ];
+    open.forEach(([p,t,price,day])=>add(p,t,price,'open',null,day));
+    // One BOOKED job for the logged-in volunteer (Alex) so Messages/Check-in are alive
+    add('np-margaret','pet',22,'booked','demo-teen',1);const bookedId='dj-'+n;
     for(const j of jobs)await fdb.collection('jobs').doc(j.id).set(j);
+
+    // Requests: Alex's own jobs + two live applicants on Jamie's open jobs
+    const reqs=[];
+    jobs.filter(j=>j.assignedTeen==='demo-teen').forEach((j,i)=>reqs.push({id:'dr-'+i,jobId:j.id,teenId:'demo-teen',guardianApproval:'approved',posterAcceptance:'accepted',created:now()}));
+    const jamieOpen=jobs.filter(j=>j.posterId==='demo-poster'&&j.status==='open').slice(0,2);
+    if(jamieOpen[0])reqs.push({id:'dr-ap1',jobId:jamieOpen[0].id,teenId:'nv-diego',guardianApproval:'approved',posterAcceptance:'pending',created:now()});
+    if(jamieOpen[1])reqs.push({id:'dr-ap2',jobId:jamieOpen[1].id,teenId:'nv-liam',guardianApproval:'approved',posterAcceptance:'pending',created:now()});
+    for(const r of reqs)await fdb.collection('requests').doc(r.id).set(r);
+
+    await fdb.collection('checkins').doc('dc-booked').set({id:'dc-booked',jobId:bookedId,arrivedAt:null,doneAt:null,missed:false});
+    const msgs=[
+      {id:'dm-1',jobId:bookedId,senderId:'np-margaret',text:'Hi Alex! Pepper the dog is friendly — leash and treats are by the front door.',created:now()},
+      {id:'dm-2',jobId:bookedId,senderId:'demo-teen',text:'Sounds great, I can come by at 10. Any route she likes best?',created:now()},
+      {id:'dm-3',jobId:bookedId,senderId:'np-margaret',text:'The park loop is her favorite. Thank you so much!',created:now()},
+    ];
+    for(const m of msgs)await fdb.collection('messages').doc(m.id).set(m);
+    await fdb.collection('meta').doc('escrows').set({[bookedId]:22},{merge:true});
+
+    const ratings=[
+      {id:'drt-1',jobId:'dj-6',fromId:'demo-poster',toId:'demo-teen',stars:5,comment:'Alex did a fantastic job — polite and thorough!',created:now()},
+      {id:'drt-2',jobId:'dj-7',fromId:'np-margaret',toId:'demo-teen',stars:5,comment:'Wonderful with my granddaughter. Highly recommend.',created:now()},
+      {id:'drt-3',jobId:'dj-6',fromId:'demo-teen',toId:'demo-poster',stars:5,comment:'Clear instructions and very kind. Would help again!',created:now()},
+    ];
+    for(const r of ratings)await fdb.collection('ratings').doc(r.id).set(r);
+    await fdb.collection('meta').doc('demo').set({version:SEED_VERSION});
   }
-  await fdb.collection('meta').doc('balances').set({'demo-poster':200,'demo-teen':0},{merge:true});
+  await fdb.collection('meta').doc('balances').set({
+    'demo-poster':320,'demo-teen':210,'nv-maya':480,'nv-diego':260,'nv-jordan':140,'nv-sophie':95,'nv-liam':70,
+    'np-margaret':500,'np-robert':400,'np-priya':350,'np-linda':150
+  },{merge:true});
 }
 
 // ── STATE ────────────────────────────────────────────────────────────────────
@@ -267,6 +344,7 @@ function initApp(){
   const nav=document.getElementById('nav');if(nav)nav.classList.remove('hidden');
   const np=document.getElementById('nav-public');if(np)np.classList.add('hidden');
   document.getElementById('nav-avatar').textContent=CU.photo||CU.name[0];
+  ensureDemoData().catch(()=>{}); // make sure the demo world exists (one-time, version-gated)
   renderNav();
   routeHash(); // render the view named in the URL hash (or the role's home)
 }
